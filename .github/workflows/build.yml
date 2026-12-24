@@ -1,0 +1,25 @@
+name: Build Windows exe
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller==6.11.1
+      - run: python test_kline.py
+      - run: pyinstaller --onefile --windowed --name KlineTuner --icon icon.ico --add-data "icon.ico;." main.py
+      - run: choco install innosetup -y --no-progress
+      - run: '& (Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -Last 1).FullName installer.iss'
+      - run: |
+          $v = (Select-String -Path main.py -Pattern '^VERSION = "([\d.]+)"').Matches[0].Groups[1].Value
+          "VER=$v" >> $env:GITHUB_ENV
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: v${{ env.VER }}
+          tag_name: latest
+          files: dist/KlineTuner_Setup.exe
